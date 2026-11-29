@@ -1,10 +1,13 @@
-const CACHE_NAME = "dylans-skylander-vault-v2";
+const CACHE_NAME = "dylans-skylander-vault-v3";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./storage.js",
+  "./sync.js",
+  "./sync-core.js",
+  "./sync-config.js",
   "./icon.svg",
   "./data/catalog.json",
   "./manifest.webmanifest",

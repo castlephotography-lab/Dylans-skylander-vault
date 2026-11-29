@@ -2,6 +2,8 @@
 
 A fan-made, mobile-first collection tracker for Dylan's physical Skylanders collection. It is designed to work in current Chrome browsers on phones and Chromebooks and can continue loading from its offline cache after the first successful visit.
 
+Published site: https://castlephotography-lab.github.io/Dylans-skylander-vault/
+
 ## Current state
 
 - 603-entry research snapshot spanning the six main releases and Eon's Elite
@@ -11,7 +13,8 @@ A fan-made, mobile-first collection tracker for Dylan's physical Skylanders coll
 - Owned, Wanted and Unmarked statuses with search and game/type/status filters
 - Touch-sized phone controls and responsive Chromebook layout
 - Versioned JSON export; validated legacy/v2 import with merge, replace and one-step undo
-- Device-local saving and offline app-shell/catalog caching
+- Device-local saving, offline app-shell/catalog caching and a retry queue for offline shared edits
+- Secure Supabase sign-in, editor/viewer roles and realtime cross-device updates (ready for one-time project configuration)
 - **The catalog is still being validated and must not yet be described as complete.**
 
 ## Catalog validation status
@@ -29,7 +32,9 @@ Counts can differ across collector sources because of scope and classification. 
 
 ## Data and privacy
 
-Collection statuses currently remain in the browser's local storage under the original `dylans-skylander-vault-v1` key. Backups include statuses only—no account, device or personal information. Shared authenticated sync is not implemented yet and will require a Firebase or Supabase project chosen and configured by the repository owner.
+Collection statuses remain in the browser's local storage under the original `dylans-skylander-vault-v1` key, so existing prototype statuses are preserved. Backups include statuses only—no account, device or personal information.
+
+Shared sync is implemented with Supabase but intentionally stays in device-only mode until a project URL and browser-safe publishable key are configured. Once connected, signed-in members receive realtime updates; editors can change the collection and viewers are read-only. Database Row Level Security—not the public webpage—enforces access. Offline editor changes stay queued on the device and retry after reconnection. See [`supabase/SETUP.md`](supabase/SETUP.md) for the one-time setup.
 
 There is no private gift or secret-shopping feature in scope.
 
@@ -43,7 +48,7 @@ Serve the repository root with any local static web server, then open the displa
 npm test
 ```
 
-The tests validate catalog IDs/classification/coverage gates and the legacy-to-v2 import/export path. The project has no runtime or development package dependencies.
+The tests validate catalog IDs/classification/coverage gates, the legacy-to-v2 import/export path, and the live-sync retry queue. The project has no development package dependencies. Shared mode loads the official Supabase browser client from its documented CDN endpoint only after live sync has been configured.
 
 ## Research references
 

@@ -30,6 +30,41 @@
       <button id="showReview" class="text-button" type="button">View review queue</button>
     </section>
 
+    <section class="panel sync-panel" aria-labelledby="syncHeading">
+      <div class="panel-heading sync-heading">
+        <div>
+          <h2 id="syncHeading">Shared live collection</h2>
+          <p id="syncStatus" class="muted" role="status">Checking sharing status…</p>
+        </div>
+        <span id="syncBadge" class="sync-badge">Device only</span>
+      </div>
+
+      <div id="syncSetup" class="sync-callout hidden">
+        <strong>One-time parent setup needed</strong>
+        <p class="muted">The tracker works on this device now. Connect the family database to make changes appear live on every authorized phone and Chromebook.</p>
+      </div>
+
+      <form id="signInForm" class="sign-in-form hidden">
+        <label>
+          <span>Email</span>
+          <input id="signInEmail" type="email" autocomplete="username" required>
+        </label>
+        <label>
+          <span>Password</span>
+          <input id="signInPassword" type="password" autocomplete="current-password" required>
+        </label>
+        <button id="signInButton" type="submit">Sign in</button>
+      </form>
+
+      <div id="syncAccount" class="sync-account hidden">
+        <div>
+          <strong id="accountName">Signed in</strong>
+          <span id="accountRole" class="muted"></span>
+        </div>
+        <button id="signOutButton" class="secondary-button" type="button">Sign out</button>
+      </div>
+    </section>
+
     <section class="stats" aria-label="Collection summary">
       <article class="stat-card">
         <span>Owned</span>

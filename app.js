@@ -9,6 +9,7 @@ import {
   parseImport,
   saveStatuses,
 } from "./storage.js";
+import { VaultSync } from "./sync.js";
 
 const PAGE_SIZE = 80;
 const PREFS_KEY = "dylans-skylander-vault-preferences-v1";
@@ -32,6 +33,17 @@ const state = {
   statuses: loadStatuses(localStorage),
   shown: PAGE_SIZE,
   pendingImport: null,
+  sync: null,
+  syncState: {
+    configured: false,
+    mode: "unconfigured",
+    role: null,
+    email: "",
+    displayName: "",
+    pending: 0,
+    canEdit: true,
+    message: "",
+  },
 };
 
 function readPreferences() {
@@ -118,6 +130,7 @@ function createStatusButton(item, value, label) {
   button.dataset.id = item.id;
   button.dataset.status = value;
   button.textContent = label;
+  button.disabled = !state.syncState.canEdit;
   button.setAttribute("aria-label", `${label} status for ${item.name}`);
   button.setAttribute("aria-pressed", String(statusFor(item.id) === value));
   return button;
@@ -175,7 +188,7 @@ function renderFromStart() {
 function persistStatuses() {
   try {
     state.statuses = saveStatuses(localStorage, state.statuses);
-    $("saveState").textContent = "Saved on this device";
+    if (!state.syncState.configured) $("saveState").textContent = "Saved on this device";
     return true;
   } catch {
     $("saveState").textContent = "Save failed";
@@ -185,9 +198,24 @@ function persistStatuses() {
 }
 
 function setItemStatus(id, status) {
+  if (!state.syncState.canEdit) {
+    setMessage("Sign in with an editor account to change the shared collection.", true);
+    return;
+  }
+  const previous = state.statuses[id] || "missing";
   if (status === "missing") delete state.statuses[id];
   else state.statuses[id] = status;
   if (!persistStatuses()) return;
+  try {
+    state.sync?.recordChange(id, status);
+  } catch (error) {
+    if (previous === "missing") delete state.statuses[id];
+    else state.statuses[id] = previous;
+    persistStatuses();
+    setMessage(error.message, true);
+    renderFromStart();
+    return;
+  }
   if ($("status").value) {
     renderFromStart();
     return;
@@ -228,10 +256,16 @@ function cancelImport() {
 
 function applyImport(mode) {
   if (!state.pendingImport) return;
+  if (!state.syncState.canEdit) {
+    setMessage("Sign in with an editor account to import into the shared collection.", true);
+    return;
+  }
   try {
+    const previous = { ...state.statuses };
     createImportBackup(localStorage, state.statuses);
     state.statuses = mergeStatuses(state.statuses, state.pendingImport.statuses, mode);
     persistStatuses();
+    state.sync?.recordStatusDiff(previous, state.statuses);
     const count = state.pendingImport.totalCount;
     cancelImport();
     $("undoImport").classList.remove("hidden");
@@ -243,13 +277,19 @@ function applyImport(mode) {
 }
 
 function undoImport() {
+  if (!state.syncState.canEdit) {
+    setMessage("Sign in with an editor account to change the shared collection.", true);
+    return;
+  }
   const backup = loadImportBackup(localStorage);
   if (!backup) {
     setMessage("No import backup is available.", true);
     return;
   }
+  const previous = { ...state.statuses };
   state.statuses = backup.statuses;
   if (persistStatuses()) {
+    state.sync?.recordStatusDiff(previous, state.statuses);
     clearImportBackup(localStorage);
     $("undoImport").classList.add("hidden");
     renderFromStart();
@@ -314,6 +354,57 @@ function updateCoverage() {
   $("coverageText").textContent = `${coverage.listedItems.toLocaleString()} distinct entries listed; ${coverage.crossCheckedItems.toLocaleString()} cross-checked against NFC IDs; ${coverage.reviewItems.toLocaleString()} held outside completion totals for review. Full coverage is not yet claimed.`;
 }
 
+function renderSyncState(nextState) {
+  state.syncState = nextState;
+  const configured = nextState.configured;
+  const signedOut = nextState.mode === "signed-out";
+  const hasAccount = configured && Boolean(nextState.email) && !signedOut;
+  $("syncSetup").classList.toggle("hidden", configured);
+  $("signInForm").classList.toggle("hidden", !configured || !signedOut);
+  $("syncAccount").classList.toggle("hidden", !hasAccount);
+  $("syncStatus").textContent = nextState.message || (configured ? "Preparing live sync…" : "Device-only saving is active. Live sharing is ready for its one-time database connection.");
+
+  const badge = $("syncBadge");
+  badge.className = "sync-badge";
+  if (!configured) badge.textContent = "Device only";
+  else if (nextState.mode === "live") {
+    badge.textContent = nextState.role === "editor" ? "Live · Editor" : "Live · Viewer";
+    badge.classList.add("live");
+  } else if (nextState.mode === "syncing") {
+    badge.textContent = `${nextState.pending} pending`;
+    badge.classList.add("pending");
+  } else if (nextState.mode === "offline") {
+    badge.textContent = nextState.pending ? `Offline · ${nextState.pending} pending` : "Offline";
+    badge.classList.add("pending");
+  } else if (nextState.mode === "denied") badge.textContent = "No access";
+  else if (signedOut) badge.textContent = "Sign in";
+  else badge.textContent = "Connecting…";
+
+  if (hasAccount) {
+    $("accountName").textContent = nextState.displayName || nextState.email;
+    $("accountRole").textContent = nextState.role ? `${nextState.email} · ${nextState.role}` : nextState.email;
+  }
+
+  for (const id of ["importButton", "mergeImport", "replaceImport", "undoImport"]) {
+    $(id).disabled = !nextState.canEdit;
+  }
+
+  if (!configured) $("saveState").textContent = "Saved on this device";
+  else if (nextState.mode === "live") $("saveState").textContent = "Live — synced";
+  else if (nextState.mode === "syncing") $("saveState").textContent = "Saving for everyone…";
+  else if (nextState.mode === "offline" && nextState.pending) $("saveState").textContent = `${nextState.pending} change${nextState.pending === 1 ? "" : "s"} pending`;
+  else if (signedOut) $("saveState").textContent = "Sign in for live sync";
+  else $("saveState").textContent = "Connecting…";
+
+  if (state.catalog) render();
+}
+
+function replaceStatusesFromSync(statuses) {
+  state.statuses = statuses;
+  persistStatuses();
+  if (state.catalog) renderFromStart();
+}
+
 function bindEvents() {
   $("items").addEventListener("click", (event) => {
     const button = event.target.closest("button[data-id][data-status]");
@@ -351,6 +442,25 @@ function bindEvents() {
   $("cancelImport").addEventListener("click", cancelImport);
   $("undoImport").addEventListener("click", undoImport);
   $("shareWanted").addEventListener("click", shareWishlist);
+  $("signInForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    $("signInButton").disabled = true;
+    try {
+      await state.sync?.signIn($("signInEmail").value.trim(), $("signInPassword").value);
+      $("signInPassword").value = "";
+    } catch (error) {
+      setMessage(`Sign-in failed: ${error.message}`, true);
+    } finally {
+      $("signInButton").disabled = false;
+    }
+  });
+  $("signOutButton").addEventListener("click", async () => {
+    try {
+      await state.sync?.signOut();
+    } catch (error) {
+      setMessage(`Sign-out failed: ${error.message}`, true);
+    }
+  });
 }
 
 async function start() {
@@ -369,6 +479,13 @@ async function start() {
     $("catalogRegion").setAttribute("aria-busy", "false");
     $("saveState").textContent = "Saved on this device";
     render();
+    state.sync = new VaultSync({
+      storage: localStorage,
+      getStatuses: () => ({ ...state.statuses }),
+      replaceStatuses: replaceStatusesFromSync,
+      onState: renderSyncState,
+    });
+    await state.sync.initialize();
   } catch (error) {
     $("catalogRegion").setAttribute("aria-busy", "false");
     $("catalogError").textContent = `The catalog could not load: ${error.message}. Reload the page or check the connection.`;
