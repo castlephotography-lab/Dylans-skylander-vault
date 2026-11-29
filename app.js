@@ -199,7 +199,7 @@ function persistStatuses() {
 
 function setItemStatus(id, status) {
   if (!state.syncState.canEdit) {
-    setMessage("Sign in with an editor account to change the shared collection.", true);
+    setMessage("Open an editor invite link on this device to change the shared collection.", true);
     return;
   }
   const previous = state.statuses[id] || "missing";
@@ -257,7 +257,7 @@ function cancelImport() {
 function applyImport(mode) {
   if (!state.pendingImport) return;
   if (!state.syncState.canEdit) {
-    setMessage("Sign in with an editor account to import into the shared collection.", true);
+    setMessage("Open an editor invite link on this device to import into the shared collection.", true);
     return;
   }
   try {
@@ -278,7 +278,7 @@ function applyImport(mode) {
 
 function undoImport() {
   if (!state.syncState.canEdit) {
-    setMessage("Sign in with an editor account to change the shared collection.", true);
+    setMessage("Open an editor invite link on this device to change the shared collection.", true);
     return;
   }
   const backup = loadImportBackup(localStorage);
@@ -357,10 +357,10 @@ function updateCoverage() {
 function renderSyncState(nextState) {
   state.syncState = nextState;
   const configured = nextState.configured;
-  const signedOut = nextState.mode === "signed-out";
-  const hasAccount = configured && Boolean(nextState.email) && !signedOut;
+  const needsInvite = nextState.mode === "needs-invite";
+  const hasAccount = configured && Boolean(nextState.role) && !needsInvite;
   $("syncSetup").classList.toggle("hidden", configured);
-  $("signInForm").classList.toggle("hidden", !configured || !signedOut);
+  $("inviteNeeded").classList.toggle("hidden", !configured || !needsInvite);
   $("syncAccount").classList.toggle("hidden", !hasAccount);
   $("syncStatus").textContent = nextState.message || (configured ? "Preparing live sync…" : "Device-only saving is active. Live sharing is ready for its one-time database connection.");
 
@@ -376,13 +376,12 @@ function renderSyncState(nextState) {
   } else if (nextState.mode === "offline") {
     badge.textContent = nextState.pending ? `Offline · ${nextState.pending} pending` : "Offline";
     badge.classList.add("pending");
-  } else if (nextState.mode === "denied") badge.textContent = "No access";
-  else if (signedOut) badge.textContent = "Sign in";
+  } else if (needsInvite) badge.textContent = "Private link needed";
   else badge.textContent = "Connecting…";
 
   if (hasAccount) {
-    $("accountName").textContent = nextState.displayName || nextState.email;
-    $("accountRole").textContent = nextState.role ? `${nextState.email} · ${nextState.role}` : nextState.email;
+    $("accountName").textContent = nextState.displayName || "Connected device";
+    $("accountRole").textContent = nextState.role === "editor" ? "Can update the live collection" : "Live view only";
   }
 
   for (const id of ["importButton", "mergeImport", "replaceImport", "undoImport"]) {
@@ -393,7 +392,7 @@ function renderSyncState(nextState) {
   else if (nextState.mode === "live") $("saveState").textContent = "Live — synced";
   else if (nextState.mode === "syncing") $("saveState").textContent = "Saving for everyone…";
   else if (nextState.mode === "offline" && nextState.pending) $("saveState").textContent = `${nextState.pending} change${nextState.pending === 1 ? "" : "s"} pending`;
-  else if (signedOut) $("saveState").textContent = "Sign in for live sync";
+  else if (needsInvite) $("saveState").textContent = "Private link needed";
   else $("saveState").textContent = "Connecting…";
 
   if (state.catalog) render();
@@ -442,23 +441,11 @@ function bindEvents() {
   $("cancelImport").addEventListener("click", cancelImport);
   $("undoImport").addEventListener("click", undoImport);
   $("shareWanted").addEventListener("click", shareWishlist);
-  $("signInForm").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    $("signInButton").disabled = true;
+  $("disconnectButton").addEventListener("click", async () => {
     try {
-      await state.sync?.signIn($("signInEmail").value.trim(), $("signInPassword").value);
-      $("signInPassword").value = "";
+      await state.sync?.disconnect();
     } catch (error) {
-      setMessage(`Sign-in failed: ${error.message}`, true);
-    } finally {
-      $("signInButton").disabled = false;
-    }
-  });
-  $("signOutButton").addEventListener("click", async () => {
-    try {
-      await state.sync?.signOut();
-    } catch (error) {
-      setMessage(`Sign-out failed: ${error.message}`, true);
+      setMessage(`Disconnect failed: ${error.message}`, true);
     }
   });
 }

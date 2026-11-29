@@ -37,6 +37,13 @@ function chunks(values, size = BATCH_SIZE) {
   return result;
 }
 
+function takeInviteToken() {
+  const parameters = new URLSearchParams(location.hash.replace(/^#/, ""));
+  const token = parameters.get("invite") || "";
+  if (parameters.has("invite")) history.replaceState(null, "", `${location.pathname}${location.search}`);
+  return /^[a-f0-9]{64}$/i.test(token) ? token : "";
+}
+
 export class VaultSync {
   constructor({ storage, getStatuses, replaceStatuses, onState }) {
     this.storage = storage;
@@ -72,42 +79,52 @@ export class VaultSync {
 
     window.addEventListener("online", () => this.reconnect());
     try {
+      const inviteToken = takeInviteToken();
       const library = await loadSupabaseLibrary();
       this.client = library.createClient(SUPABASE_CONFIG.url.replace(/\/$/, ""), SUPABASE_CONFIG.publishableKey, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
       });
       const { data, error } = await this.client.auth.getSession();
       if (error) throw error;
-      if (data.session?.user) await this.connect(data.session.user);
-      else this.emit({ mode: "signed-out", role: null, email: "", displayName: "", canEdit: false, message: "Sign in to open the shared collection." });
+      let user = data.session?.user || null;
+
+      if (inviteToken) {
+        try {
+          if (!user) {
+            const { data: anonymousData, error: anonymousError } = await this.client.auth.signInAnonymously();
+            if (anonymousError) throw anonymousError;
+            user = anonymousData.user;
+          }
+          const { error: claimError } = await this.client.rpc("claim_vault_invite", { invite_token: inviteToken });
+          if (claimError) throw claimError;
+        } catch (inviteError) {
+          clearMembership(this.storage);
+          this.membership = null;
+          this.emit({ mode: "needs-invite", role: null, email: "", displayName: "", canEdit: false, message: "That private link could not be accepted. Ask the parent for a fresh invite link." });
+          return;
+        }
+      }
+
+      if (user) await this.connect(user);
+      else {
+        clearMembership(this.storage);
+        this.membership = null;
+        this.emit({ mode: "needs-invite", role: null, email: "", displayName: "", canEdit: false, message: "Open this site from a private family invite link to connect this device. No username or password is needed." });
+      }
     } catch (error) {
       this.goOffline(error);
     }
   }
 
-  async signIn(email, password) {
-    if (!this.client) throw new Error("Live sync is not ready. Check the connection and reload.");
-    this.emit({ mode: "connecting", canEdit: false, message: "Signing in…" });
-    const { data, error } = await this.client.auth.signInWithPassword({ email, password });
-    if (error) {
-      this.emit({ mode: "signed-out", role: null, canEdit: false, message: error.message });
-      throw error;
-    }
-    try {
-      await this.connect(data.user);
-    } catch (connectError) {
-      this.goOffline(connectError);
-      throw connectError;
-    }
-  }
-
-  async signOut() {
+  async disconnect() {
+    await this.flush();
+    if (Object.keys(loadOutbox(this.storage)).length) throw new Error("Reconnect before disconnecting so pending changes are not lost.");
     if (this.client) await this.client.auth.signOut();
     this.unsubscribe();
     this.user = null;
     this.membership = null;
     clearMembership(this.storage);
-    this.emit({ mode: "signed-out", role: null, email: "", displayName: "", canEdit: false, pending: 0, message: "Signed out. This device is no longer connected to the shared collection." });
+    this.emit({ mode: "needs-invite", role: null, email: "", displayName: "", canEdit: false, pending: 0, message: "This device is disconnected. Open a private family invite link to reconnect it." });
   }
 
   async connect(user) {
@@ -120,7 +137,7 @@ export class VaultSync {
     if (membershipError) throw membershipError;
     if (!membership?.active || !["editor", "viewer"].includes(membership.role)) {
       this.user = user;
-      this.emit({ mode: "denied", role: null, email: user.email || "", displayName: "", canEdit: false, message: "This account has not been granted access to Dylan's collection." });
+      this.emit({ mode: "needs-invite", role: null, email: "", displayName: "", canEdit: false, message: "This device does not have access yet. Open a private family invite link to connect it." });
       return;
     }
 
@@ -152,7 +169,7 @@ export class VaultSync {
       displayName: membership.display_name || "",
       canEdit: membership.role === "editor",
       pending: Object.keys(loadOutbox(this.storage)).length,
-      message: membership.role === "editor" ? "Live changes are shared with everyone who has access." : "Live view access. Changes are disabled for this account.",
+      message: membership.role === "editor" ? "Live changes are shared with everyone who has access." : "Live view access. Changes are disabled on this device.",
     });
     await this.flush();
   }
@@ -181,7 +198,7 @@ export class VaultSync {
 
   recordChange(id, status) {
     if (!this.configured) return;
-    if (this.state.role !== "editor") throw new Error("This account does not have edit access.");
+    if (this.state.role !== "editor") throw new Error("This device does not have edit access.");
     queueChange(this.storage, id, status === "missing" ? null : status);
     this.emit({ mode: navigator.onLine ? "syncing" : "offline", pending: Object.keys(loadOutbox(this.storage)).length, message: navigator.onLine ? "Saving the change for everyone…" : "Offline change saved. It will sync when this device reconnects." });
     this.flush();
@@ -189,7 +206,7 @@ export class VaultSync {
 
   recordStatusDiff(previous, next) {
     if (!this.configured) return;
-    if (this.state.role !== "editor") throw new Error("This account does not have edit access.");
+    if (this.state.role !== "editor") throw new Error("This device does not have edit access.");
     queueStatusDiff(this.storage, previous, next);
     this.emit({ mode: navigator.onLine ? "syncing" : "offline", pending: Object.keys(loadOutbox(this.storage)).length, message: "Saving collection changes for everyone…" });
     this.flush();

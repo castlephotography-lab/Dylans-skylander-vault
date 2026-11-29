@@ -1,6 +1,8 @@
 -- Dylan's Skylander Vault: shared collection schema
 -- Run this entire file in a new Supabase project's SQL Editor.
 
+create extension if not exists pgcrypto with schema extensions;
+
 create table if not exists public.vault_members (
   user_id uuid primary key references auth.users(id) on delete cascade,
   role text not null check (role in ('editor', 'viewer')),
@@ -15,6 +17,96 @@ create table if not exists public.collection_statuses (
   updated_at timestamptz not null default now(),
   updated_by uuid not null references auth.users(id)
 );
+
+create table if not exists public.vault_invites (
+  id uuid primary key default extensions.gen_random_uuid(),
+  token_hash text unique not null check (token_hash ~ '^[a-f0-9]{64}$'),
+  role text not null check (role in ('editor', 'viewer')),
+  label text not null default 'Vault member',
+  active boolean not null default true,
+  max_uses integer not null default 1 check (max_uses between 1 and 100),
+  uses integer not null default 0 check (uses >= 0),
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.claim_vault_invite(invite_token text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  invite public.vault_invites%rowtype;
+  member_id uuid := auth.uid();
+begin
+  if member_id is null then
+    raise exception 'An authenticated device session is required.';
+  end if;
+  if invite_token is null or invite_token !~ '^[a-fA-F0-9]{64}$' then
+    raise exception 'The invite token is invalid.';
+  end if;
+
+  select * into invite
+  from public.vault_invites
+  where token_hash = encode(extensions.digest(lower(invite_token), 'sha256'), 'hex')
+    and active = true
+    and uses < max_uses
+    and expires_at > now()
+  for update;
+
+  if not found then
+    raise exception 'The invite is invalid, expired or already used.';
+  end if;
+
+  insert into public.vault_members (user_id, role, display_name, active)
+  values (member_id, invite.role, invite.label, true)
+  on conflict (user_id) do update
+  set role = excluded.role,
+      display_name = excluded.display_name,
+      active = true;
+
+  update public.vault_invites
+  set uses = uses + 1,
+      active = case when uses + 1 >= max_uses then false else active end
+  where id = invite.id;
+
+  return jsonb_build_object('role', invite.role, 'displayName', invite.label);
+end;
+$$;
+
+create or replace function public.admin_create_vault_invite(
+  invite_role text,
+  invite_label text,
+  invite_max_uses integer default 1,
+  invite_expires_at timestamptz default (now() + interval '30 days')
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  token text := encode(extensions.gen_random_bytes(32), 'hex');
+begin
+  if invite_role not in ('editor', 'viewer') then
+    raise exception 'Role must be editor or viewer.';
+  end if;
+  if invite_max_uses not between 1 and 100 or invite_expires_at <= now() then
+    raise exception 'Invite limits are invalid.';
+  end if;
+
+  insert into public.vault_invites (token_hash, role, label, max_uses, expires_at)
+  values (
+    encode(extensions.digest(token, 'sha256'), 'hex'),
+    invite_role,
+    left(coalesce(nullif(invite_label, ''), 'Vault member'), 100),
+    invite_max_uses,
+    invite_expires_at
+  );
+  return token;
+end;
+$$;
 
 create or replace function public.set_collection_updated_at()
 returns trigger
@@ -34,13 +126,18 @@ for each row execute function public.set_collection_updated_at();
 
 alter table public.vault_members enable row level security;
 alter table public.collection_statuses enable row level security;
+alter table public.vault_invites enable row level security;
 
 revoke all on table public.vault_members from anon, authenticated;
 revoke all on table public.collection_statuses from anon, authenticated;
+revoke all on table public.vault_invites from anon, authenticated;
 grant select on table public.vault_members to authenticated;
 grant select, delete on table public.collection_statuses to authenticated;
 grant insert (item_id, status, updated_by) on table public.collection_statuses to authenticated;
 grant update (status, updated_by) on table public.collection_statuses to authenticated;
+revoke all on function public.claim_vault_invite(text) from public, anon;
+grant execute on function public.claim_vault_invite(text) to authenticated;
+revoke all on function public.admin_create_vault_invite(text, text, integer, timestamptz) from public, anon, authenticated;
 
 drop policy if exists "Members can read their own access" on public.vault_members;
 create policy "Members can read their own access"
@@ -125,6 +222,6 @@ begin
 end
 $$;
 
--- After creating users in Authentication > Users, grant access with one row each:
--- insert into public.vault_members (user_id, role, display_name)
--- values ('USER_UUID_HERE', 'editor', 'Dylan');
+-- Create Dylan's two-use editor link from SQL Editor after setup:
+-- select public.admin_create_vault_invite('editor', 'Dylan', 2, now() + interval '30 days');
+-- Append the returned token to the site as: /#invite=RETURNED_TOKEN

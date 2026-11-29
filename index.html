@@ -44,24 +44,17 @@
         <p class="muted">The tracker works on this device now. Connect the family database to make changes appear live on every authorized phone and Chromebook.</p>
       </div>
 
-      <form id="signInForm" class="sign-in-form hidden">
-        <label>
-          <span>Email</span>
-          <input id="signInEmail" type="email" autocomplete="username" required>
-        </label>
-        <label>
-          <span>Password</span>
-          <input id="signInPassword" type="password" autocomplete="current-password" required>
-        </label>
-        <button id="signInButton" type="submit">Sign in</button>
-      </form>
+      <div id="inviteNeeded" class="sync-callout hidden">
+        <strong>Private link needed for this device</strong>
+        <p class="muted">Open the family invite link once. The device connects automatically—no username, email or password.</p>
+      </div>
 
       <div id="syncAccount" class="sync-account hidden">
         <div>
           <strong id="accountName">Signed in</strong>
           <span id="accountRole" class="muted"></span>
         </div>
-        <button id="signOutButton" class="secondary-button" type="button">Sign out</button>
+        <button id="disconnectButton" class="secondary-button" type="button">Disconnect device</button>
       </div>
     </section>
 

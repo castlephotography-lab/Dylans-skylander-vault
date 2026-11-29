@@ -55,8 +55,6 @@ main { padding-block: 20px 12px; }
 .sync-badge.pending { border-color: var(--wanted); color: #ffe5b5; background: #59441d; }
 .sync-callout { padding: 12px; border: 1px solid #53678c; border-radius: 9px; background: #101c31; }
 .sync-callout p { margin: 4px 0 0; }
-.sign-in-form { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr) auto; gap: 10px; align-items: end; }
-.sign-in-form label { display: grid; gap: 5px; color: var(--muted); font-size: .825rem; font-weight: 650; }
 .sync-account { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sync-account span { display: block; margin-top: 3px; }
 .filters { display: grid; grid-template-columns: minmax(220px, 2fr) repeat(4, minmax(130px, 1fr)); gap: 10px; }
@@ -116,8 +114,6 @@ footer { padding-block: 16px 28px; color: var(--muted); font-size: .8rem; text-a
   .panel-heading { align-items: stretch; flex-direction: column; }
   .panel-heading .secondary-button { width: 100%; }
   .sync-heading { align-items: flex-start; }
-  .sign-in-form { grid-template-columns: 1fr; }
-  .sign-in-form button { width: 100%; }
   .filters { grid-template-columns: 1fr 1fr; gap: 9px; }
   .filters label:nth-last-child(1) { grid-column: 1 / -1; }
   .item-card { grid-template-columns: 1fr; padding: 13px; }

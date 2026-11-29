@@ -14,7 +14,7 @@ Published site: https://castlephotography-lab.github.io/Dylans-skylander-vault/
 - Touch-sized phone controls and responsive Chromebook layout
 - Versioned JSON export; validated legacy/v2 import with merge, replace and one-step undo
 - Device-local saving, offline app-shell/catalog caching and a retry queue for offline shared edits
-- Secure Supabase sign-in, editor/viewer roles and realtime cross-device updates (ready for one-time project configuration)
+- Password-free private device invites, editor/viewer roles and realtime cross-device updates (ready for one-time Supabase configuration)
 - **The catalog is still being validated and must not yet be described as complete.**
 
 ## Catalog validation status
@@ -34,7 +34,7 @@ Counts can differ across collector sources because of scope and classification. 
 
 Collection statuses remain in the browser's local storage under the original `dylans-skylander-vault-v1` key, so existing prototype statuses are preserved. Backups include statuses only—no account, device or personal information.
 
-Shared sync is implemented with Supabase but intentionally stays in device-only mode until a project URL and browser-safe publishable key are configured. Once connected, signed-in members receive realtime updates; editors can change the collection and viewers are read-only. Database Row Level Security—not the public webpage—enforces access. Offline editor changes stay queued on the device and retry after reconnection. See [`supabase/SETUP.md`](supabase/SETUP.md) for the one-time setup.
+Shared sync is implemented with Supabase but intentionally stays in device-only mode until a project URL and browser-safe publishable key are configured. A private link connects each authorized device once, without any username, email or password. Editors can change the collection and viewers are read-only. Database Row Level Security—not the public webpage—enforces access. Offline editor changes stay queued on the device and retry after reconnection. See [`supabase/SETUP.md`](supabase/SETUP.md) for the one-time setup.
 
 There is no private gift or secret-shopping feature in scope.
 
