@@ -1,32 +1,61 @@
 # Dylan's Skylander Vault
 
-A fan-made mobile-first collection tracker for Dylan's physical Skylanders collection.
+A fan-made, mobile-first collection tracker for Dylan's physical Skylanders collection. It is designed to work in current Chrome browsers on phones and Chromebooks and can continue loading from its offline cache after the first successful visit.
 
 ## Current state
-- Working starter web app in `index.html` with 32 catalog entries
-- Owned / Wanted / Unmarked statuses
-- Search, game and status filters
-- Device-local saving and JSON export/import
-- **The catalog is not complete yet; do not interpret current completion percentages as franchise-wide completion.**
-- Cloud sync and private gift planning are not implemented yet.
 
-## Full-catalog acceptance criteria
-- All six main game releases: Spyro's Adventure, Giants, SWAP Force, Trap Team, SuperChargers, Imaginators
-- Every physical character release, including series reposes, LightCore, Giants, SWAP figures, Trap Masters, Minis, Senseis and Eon's Elite
-- Every distinct physical variant: in-game, chase, promotional and regional releases, with explicit edition names
-- Traps by element and mold; vehicles; Creation Crystals by mold and element; magic items, trophies and adventure/expansion pieces
-- Stable distinct IDs for each release; canonical name, game, type, element, edition, variant class and source/reference
-- Packs/bundles are relationships between physical items, not extra collectible items counted twice
-- A review queue for uncertain or disputed releases
-- Two completion modes: standard releases and all variants; category and game breakdowns
-- Existing locally saved statuses must migrate without data loss as catalog grows
-- Import/export versioning, validation and backups
-- Later: authenticated shared collection with role-based permissions and private parent-only gift notes
+- 603-entry research snapshot spanning the six main releases and Eon's Elite
+- Figures and reposes, LightCores, Minis, traps, vehicles, Creation Crystals, trophies, magic/adventure items, Mystery Chests and CYOS items
+- Stable IDs for every entry; all 32 prototype IDs are preserved so existing device-local statuses migrate without changes
+- Standard and all-released-variant completion modes; chase variants are separated from standard completion
+- Owned, Wanted and Unmarked statuses with search and game/type/status filters
+- Touch-sized phone controls and responsive Chromebook layout
+- Versioned JSON export; validated legacy/v2 import with merge, replace and one-step undo
+- Device-local saving and offline app-shell/catalog caching
+- **The catalog is still being validated and must not yet be described as complete.**
+
+## Catalog validation status
+
+The current snapshot reconciles the Skylanders Character List release pages with the public Skylander NFC ID database:
+
+- 603 entries listed
+- 483 entries cross-checked against NFC character/variant IDs
+- 113 entries currently supported by the release checklist source
+- 7 disputed or unreleased entries held outside completion totals in the review queue
+- Standard completion denominator: 521
+- All released variants denominator: 596
+
+Counts can differ across collector sources because of scope and classification. The tracker exposes its review state instead of treating a single external count as final.
+
+## Data and privacy
+
+Collection statuses currently remain in the browser's local storage under the original `dylans-skylander-vault-v1` key. Backups include statuses only—no account, device or personal information. Shared authenticated sync is not implemented yet and will require a Firebase or Supabase project chosen and configured by the repository owner.
+
+There is no private gift or secret-shopping feature in scope.
+
+## Run locally
+
+Serve the repository root with any local static web server, then open the displayed local URL. Opening `index.html` directly as a file will not load the separate catalog file in most browsers.
+
+## Test
+
+```text
+npm test
+```
+
+The tests validate catalog IDs/classification/coverage gates and the legacy-to-v2 import/export path. The project has no runtime or development package dependencies.
 
 ## Research references
-- https://skylanderscharacterlist.com/skylanders-checklist/
-- https://skylanderscharacterlist.com/variants/
-- https://www.pricecharting.com/console/skylanders?sort=name&view=table
-- https://ids.chillax.dk/
 
-Counts across sources differ because of scope and classification; no external count should be presented as the final verified inventory total until reconciled.
+- https://skylanderscharacterlist.com/skylanders-checklist/
+- https://skylanderscharacterlist.com/spyros-adventure-figures/
+- https://skylanderscharacterlist.com/giants-figures/
+- https://skylanderscharacterlist.com/swap-force-figures/
+- https://skylanderscharacterlist.com/trap-team-figures/
+- https://skylanderscharacterlist.com/superchargers-figures/
+- https://skylanderscharacterlist.com/imaginators-figures/
+- https://skylanderscharacterlist.com/eons-elite/
+- https://github.com/Texthead1/Skylander-IDs
+- https://www.portalcharacters.com/figures.html
+
+Packs and bundles are treated as relationships between physical items and are not counted as additional collectibles.
