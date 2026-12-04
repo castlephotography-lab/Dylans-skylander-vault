@@ -246,15 +246,18 @@ function celebrateOwned(name, anchor) {
   effect.setAttribute("aria-hidden", "true");
   effect.style.setProperty("--burst-x", `${anchor.x + anchor.width / 2}px`);
   effect.style.setProperty("--burst-y", `${anchor.y + anchor.height / 2}px`);
-  for (let i = 0; i < 7; i++) {
+  const label = document.createElement("span");
+  label.textContent = "Collected";
+  effect.append(label);
+  for (let i = 0; i < 9; i++) {
     const spark = document.createElement("i");
-    const angle = 2 * Math.PI * i / 7;
+    const angle = 2 * Math.PI * i / 9;
     spark.style.setProperty("--dx", `${Math.sin(angle) * 48}px`);
     spark.style.setProperty("--dy", `${Math.cos(angle) * 35}px`);
     effect.append(spark);
   }
   document.body.append(effect);
-  setTimeout(() => effect.remove(), 590);
+  setTimeout(() => effect.remove(), 940);
 }
 
 function createCard(item) {
@@ -284,8 +287,8 @@ function createCard(item) {
   const meta = document.createElement("p");
   meta.className = "item-meta";
   meta.append(makeTag(item.game));
-  meta.append(makeTag(labelType(item.type)));
   if (item.element) meta.append(makeTag(item.element));
+  if (item.type !== "figure") meta.append(makeTag(labelType(item.type)));
   if (item.edition && item.edition !== "Standard") meta.append(makeTag(item.edition));
   if (item.variantClass === "chase") meta.append(makeTag("Chase", "chase"));
   if (item.validationStatus === "needs-review") meta.append(makeTag(item.releaseStatus, "review"));
@@ -561,6 +564,10 @@ function bindEvents() {
     if (button) setItemStatus(button.dataset.id, button.dataset.status, button.getBoundingClientRect());
   });
   reflectSound();
+  $("openSettings").addEventListener("click", () => {
+    $("vaultSettings").open = true;
+    $("vaultSettings").querySelector("summary").focus({ preventScroll: true });
+  });
   $("soundToggle").addEventListener("click", () => {
     soundEnabled = !soundEnabled;
     try { localStorage.setItem(SOUND_KEY, soundEnabled ? "on" : "off"); } catch { /* optional */ }

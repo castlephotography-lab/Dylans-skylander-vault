@@ -19,40 +19,12 @@
       </div>
       <div class="vault-toolbar">
         <span id="saveState" class="save-state" role="status">Loading…</span>
-        <button id="soundToggle" class="secondary-button sound-toggle" type="button" aria-pressed="false">Chime <span aria-hidden="true">off</span></button>
+        <a id="openSettings" class="settings-link" href="#vaultSettings" aria-label="Vault settings">Settings</a>
       </div>
     </div>
   </header>
 
   <main class="shell">
-    <section class="panel sync-panel" aria-labelledby="syncHeading">
-      <div class="panel-heading sync-heading">
-        <div>
-          <h2 id="syncHeading">Shared live collection</h2>
-          <p id="syncStatus" class="muted" role="status">Checking sharing status…</p>
-        </div>
-        <span id="syncBadge" class="sync-badge">Device only</span>
-      </div>
-
-      <div id="syncSetup" class="sync-callout hidden">
-        <strong>One-time parent setup needed</strong>
-        <p class="muted">The tracker works on this device now. Connect the family database to make changes appear live on every authorized phone and Chromebook.</p>
-      </div>
-
-      <div id="inviteNeeded" class="sync-callout hidden">
-        <strong>Private link needed for this device</strong>
-        <p class="muted">Open the family invite link once. The device connects automatically—no username, email or password.</p>
-      </div>
-
-      <div id="syncAccount" class="sync-account hidden">
-        <div>
-          <strong id="accountName">Signed in</strong>
-          <span id="accountRole" class="muted"></span>
-        </div>
-        <button id="disconnectButton" class="secondary-button" type="button">Disconnect device</button>
-      </div>
-    </section>
-
     <section class="stats" aria-label="Collection summary">
       <article class="stat-card">
         <span>Owned</span>
@@ -72,7 +44,7 @@
     <section class="panel filters-panel" aria-labelledby="catalogHeading">
       <div class="panel-heading">
         <div>
-          <h2 id="catalogHeading">Collection checklist</h2>
+          <h2 id="catalogHeading">Collection</h2>
           <p id="resultCount" class="muted">Loading catalog…</p>
         </div>
         <button id="clearFilters" class="secondary-button" type="button">Clear filters</button>
@@ -122,6 +94,40 @@
       <button id="showMore" class="show-more hidden" type="button">Show more</button>
     </section>
 
+    <details id="vaultSettings" class="vault-settings">
+      <summary>Vault settings</summary>
+      <div class="preferences-row">
+        <span>Play a short chime when a figure is added.</span>
+        <button id="soundToggle" class="secondary-button sound-toggle" type="button" aria-pressed="false">Chime <span aria-hidden="true">off</span></button>
+      </div>
+    <section class="panel sync-panel" aria-labelledby="syncHeading">
+      <div class="panel-heading sync-heading">
+        <div>
+          <h2 id="syncHeading">Shared live collection</h2>
+          <p id="syncStatus" class="muted" role="status">Checking sharing status…</p>
+        </div>
+        <span id="syncBadge" class="sync-badge">Device only</span>
+      </div>
+
+      <div id="syncSetup" class="sync-callout hidden">
+        <strong>One-time parent setup needed</strong>
+        <p class="muted">The tracker works on this device now. Connect the family database to make changes appear live on every authorized phone and Chromebook.</p>
+      </div>
+
+      <div id="inviteNeeded" class="sync-callout hidden">
+        <strong>Private link needed for this device</strong>
+        <p class="muted">Open the family invite link once. The device connects automatically—no username, email or password.</p>
+      </div>
+
+      <div id="syncAccount" class="sync-account hidden">
+        <div>
+          <strong id="accountName">Signed in</strong>
+          <span id="accountRole" class="muted"></span>
+        </div>
+        <button id="disconnectButton" class="secondary-button" type="button">Disconnect device</button>
+      </div>
+    </section>
+
     <section id="coverageNotice" class="notice" aria-labelledby="coverageTitle">
       <div>
         <h2 id="coverageTitle">Catalog research is still being validated</h2>
@@ -154,6 +160,8 @@
       </div>
       <p id="message" class="message" role="status"></p>
     </section>
+
+    </details>
 
     <noscript><p class="error-panel">JavaScript is required to use the collection tracker.</p></noscript>
   </main>

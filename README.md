@@ -69,6 +69,6 @@ Packs and bundles are treated as relationships between physical items and are no
 
 Tap the small portal on any catalog card to add, replace, or remove a real figure photo. The app resizes it to a thumbnail on the device and uses the existing stable catalog ID to match it to the exact variant. The photos are stored separately in this browser (IndexedDB); they are not sent to Supabase or included in the collection backup. On a second device, add the photos separately. No third-party figure image pack is bundled.
 
-Marking an item **Own** plays a brief visual effect on that action only; it does not replay for sync updates or already-owned items. Reduced Motion suppresses it. The original chime is off by default and can be turned on or off from the header.
+Marking an item **Own** plays a brief portal ring, sparks, and a Collected label on that action only; it does not replay for sync updates or already-owned items. Reduced Motion suppresses it. The original chime is off by default and can be turned on or off under Vault settings.
 
 For a local preview, serve the app on a separate origin (for example `http://127.0.0.1:8000`) with an empty sync configuration; don’t use a family invite in the preview.
