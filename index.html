@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#14213d">
+  <meta name="theme-color" content="#10162a">
   <meta name="description" content="A mobile-first tracker for Dylan's physical Skylanders collection.">
   <title>Dylan's Skylander Vault</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
@@ -13,23 +13,18 @@
 <body>
   <header class="site-header">
     <div class="shell header-row">
-      <div>
-        <p class="eyebrow">Collection tracker</p>
-        <h1>Dylan's Skylander Vault</h1>
+      <div class="vault-brand">
+        <span class="portal-mark" aria-hidden="true"><span>✦</span></span>
+        <h1><span class="brand-name">Dylan’s</span><span class="brand-title">Skylander <span>Vault</span></span></h1>
       </div>
-      <span id="saveState" class="save-state" role="status">Loading…</span>
+      <div class="vault-toolbar">
+        <span id="saveState" class="save-state" role="status">Loading…</span>
+        <button id="soundToggle" class="secondary-button sound-toggle" type="button" aria-pressed="false">Chime <span aria-hidden="true">off</span></button>
+      </div>
     </div>
   </header>
 
   <main class="shell">
-    <section id="coverageNotice" class="notice" aria-labelledby="coverageTitle">
-      <div>
-        <h2 id="coverageTitle">Catalog research is still being validated</h2>
-        <p id="coverageText">Loading catalog coverage…</p>
-      </div>
-      <button id="showReview" class="text-button" type="button">View review queue</button>
-    </section>
-
     <section class="panel sync-panel" aria-labelledby="syncHeading">
       <div class="panel-heading sync-heading">
         <div>
@@ -88,6 +83,9 @@
           <span>Search</span>
           <input id="search" type="search" placeholder="Name, element, edition…" autocomplete="off">
         </label>
+        <details id="advancedFilters" class="advanced-filters" open>
+          <summary id="filterSummary">More filters</summary>
+          <div class="advanced-grid">
         <label>
           <span>Completion set</span>
           <select id="completionSet">
@@ -113,6 +111,8 @@
             <option value="missing">Unmarked</option>
           </select>
         </label>
+          </div>
+        </details>
       </div>
     </section>
 
@@ -120,6 +120,14 @@
       <div id="catalogError" class="error-panel hidden" role="alert"></div>
       <div id="items" class="item-grid"></div>
       <button id="showMore" class="show-more hidden" type="button">Show more</button>
+    </section>
+
+    <section id="coverageNotice" class="notice" aria-labelledby="coverageTitle">
+      <div>
+        <h2 id="coverageTitle">Catalog research is still being validated</h2>
+        <p id="coverageText">Loading catalog coverage…</p>
+      </div>
+      <button id="showReview" class="text-button" type="button">View review queue</button>
     </section>
 
     <section class="panel data-panel" aria-labelledby="backupHeading">
@@ -150,6 +158,20 @@
     <noscript><p class="error-panel">JavaScript is required to use the collection tracker.</p></noscript>
   </main>
 
+  <div id="collectFeedback" class="visually-hidden" role="status"></div>
+  <dialog id="photoDialog" aria-labelledby="photoTitle">
+    <form method="dialog">
+      <div class="photo-heading"><h2 id="photoTitle">Figure photo</h2><button class="secondary-button" value="close" autofocus>Close</button></div>
+      <div class="photo-stage"><img id="photoPreview" class="hidden" alt=""><span id="photoPlaceholder">No photo on this device yet</span></div>
+      <p class="muted">Add a real photo of this figure. Photos stay on this device and aren’t included in collection sync or backups.</p>
+      <p id="photoMessage" class="photo-message" role="status"></p>
+      <div class="action-row">
+        <button id="choosePhoto" type="button">Choose photo</button>
+        <button id="deletePhoto" class="secondary-button hidden" type="button">Remove photo</button>
+      </div>
+      <input id="figurePhotoFile" type="file" accept="image/*" class="visually-hidden" tabindex="-1" aria-label="Choose figure photo">
+    </form>
+  </dialog>
   <footer class="shell">Fan-made collection tracker. Not affiliated with Activision or Toys for Bob.</footer>
   <script type="module" src="./app.js"></script>
 </body>

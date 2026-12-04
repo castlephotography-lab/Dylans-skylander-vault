@@ -10,9 +10,17 @@ import {
   saveStatuses,
 } from "./storage.js";
 import { VaultSync } from "./sync.js";
+import { getPhoto, photoKeys, playChime, removePhoto, savePhoto } from "./vault-polish.js";
 
 const PAGE_SIZE = 80;
 const PREFS_KEY = "dylans-skylander-vault-preferences-v1";
+const SOUND_KEY = "dylans-skylander-vault-chime-v1";
+const photos = new Set();
+const photoUrls = new Set();
+let currentPhoto = null;
+let dialogUrl;
+let soundEnabled = false;
+try { soundEnabled = localStorage.getItem(SOUND_KEY) === "on"; } catch { /* optional */ }
 const GAME_ORDER = ["Spyro's Adventure", "Giants", "SWAP Force", "Trap Team", "SuperChargers", "Imaginators"];
 const TYPE_LABELS = {
   figure: "Figures",
@@ -136,10 +144,137 @@ function createStatusButton(item, value, label) {
   return button;
 }
 
+function releaseCardPhotoUrls() {
+  for (const url of photoUrls) URL.revokeObjectURL(url);
+  photoUrls.clear();
+}
+
+function setCardPhoto(button, item, blob) {
+  if (button.dataset.photoUrl) {
+    URL.revokeObjectURL(button.dataset.photoUrl);
+    photoUrls.delete(button.dataset.photoUrl);
+    delete button.dataset.photoUrl;
+  }
+  button.replaceChildren();
+  button.dataset.hasPhoto = String(Boolean(blob));
+  button.setAttribute("aria-label", `${blob ? "View" : "Add"} photo for ${item.name}`);
+  if (blob) {
+    const url = URL.createObjectURL(blob);
+    photoUrls.add(url);
+    button.dataset.photoUrl = url;
+    const image = document.createElement("img");
+    image.src = url;
+    image.alt = "";
+    image.loading = "lazy";
+    image.decoding = "async";
+    button.append(image);
+  } else {
+    const sigil = document.createElement("span");
+    sigil.setAttribute("aria-hidden", "true");
+    sigil.textContent = "✦";
+    button.append(sigil);
+  }
+}
+
+function renderPhotoDialog(blob) {
+  if (dialogUrl) URL.revokeObjectURL(dialogUrl);
+  dialogUrl = blob ? URL.createObjectURL(blob) : undefined;
+  const image = $("photoPreview");
+  image.alt = currentPhoto ? `Photo of ${currentPhoto.name}` : "";
+  if (dialogUrl) image.src = dialogUrl;
+  else image.removeAttribute("src");
+  image.classList.toggle("hidden", !blob);
+  $("photoPlaceholder").classList.toggle("hidden", Boolean(blob));
+  $("deletePhoto").classList.toggle("hidden", !blob);
+  $("choosePhoto").textContent = blob ? "Replace photo" : "Choose photo";
+}
+
+function photoBusy(busy) {
+  $("choosePhoto").disabled = busy;
+  $("deletePhoto").disabled = busy;
+}
+
+async function openPhoto(item) {
+  currentPhoto = item;
+  renderPhotoDialog();
+  $("photoTitle").textContent = item.name;
+  $("photoMessage").textContent = "";
+  $("photoDialog").showModal();
+  if (!photos.has(item.id)) return;
+  photoBusy(true);
+  try {
+    const blob = await getPhoto(item.id);
+    if (currentPhoto === item) renderPhotoDialog(blob);
+  } catch {
+    if (currentPhoto === item) $("photoMessage").textContent = "The photo couldn’t be opened.";
+  } finally { if (currentPhoto === item) photoBusy(false); }
+}
+
+async function editPhoto(file, remove = false) {
+  const item = currentPhoto;
+  if (!item || (!file && !remove)) return;
+  photoBusy(true);
+  $("photoMessage").textContent = remove ? "Removing…" : "Saving photo…";
+  try {
+    const blob = remove ? (await removePhoto(item.id), undefined) : await savePhoto(item.id, file);
+    if (blob) photos.add(item.id); else photos.delete(item.id);
+    const button = document.querySelector(`[data-item-id="${CSS.escape(item.id)}"] .figure-photo`);
+    if (button) setCardPhoto(button, item, blob);
+    if (currentPhoto === item) {
+      renderPhotoDialog(blob);
+      $("photoMessage").textContent = blob ? "Photo saved on this device." : "Photo removed.";
+    }
+  } catch (error) {
+    if (currentPhoto === item) $("photoMessage").textContent = error.message || "Photo storage isn’t available.";
+  } finally {
+    if (currentPhoto === item) photoBusy(false);
+  }
+}
+
+function reflectSound() {
+  $("soundToggle").setAttribute("aria-pressed", String(soundEnabled));
+  $("soundToggle").querySelector("span").textContent = soundEnabled ? "on" : "off";
+}
+
+function celebrateOwned(name, anchor) {
+  $("collectFeedback").textContent = `${name} added to your collection.`;
+  if (soundEnabled) playChime();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !anchor) return;
+  document.querySelector(".collect-burst")?.remove();
+  const effect = document.createElement("div");
+  effect.className = "collect-burst";
+  effect.setAttribute("aria-hidden", "true");
+  effect.style.setProperty("--burst-x", `${anchor.x + anchor.width / 2}px`);
+  effect.style.setProperty("--burst-y", `${anchor.y + anchor.height / 2}px`);
+  for (let i = 0; i < 7; i++) {
+    const spark = document.createElement("i");
+    const angle = 2 * Math.PI * i / 7;
+    spark.style.setProperty("--dx", `${Math.sin(angle) * 48}px`);
+    spark.style.setProperty("--dy", `${Math.cos(angle) * 35}px`);
+    effect.append(spark);
+  }
+  document.body.append(effect);
+  setTimeout(() => effect.remove(), 590);
+}
+
 function createCard(item) {
   const card = document.createElement("article");
   card.className = "item-card";
   card.dataset.itemId = item.id;
+  card.dataset.element = (item.element || "").toLowerCase();
+  card.dataset.owned = String(statusFor(item.id) === "owned");
+
+  const photo = document.createElement("button");
+  photo.type = "button";
+  photo.className = "figure-photo";
+  photo.title = "Figure photo";
+  setCardPhoto(photo, item);
+  photo.onclick = () => openPhoto(item);
+  if (photos.has(item.id)) {
+    getPhoto(item.id).then((blob) => {
+      if (photo.isConnected && blob) setCardPhoto(photo, item, blob);
+    }).catch(() => {});
+  }
 
   const details = document.createElement("div");
   const title = document.createElement("h3");
@@ -166,18 +301,21 @@ function createCard(item) {
     createStatusButton(item, "missing", "Clear"),
   );
 
-  card.append(details, controls);
+  card.append(photo, details, controls);
   return card;
 }
 
 function render() {
   const filtered = filteredItems();
   const visible = filtered.slice(0, state.shown);
+  releaseCardPhotoUrls();
   $("items").replaceChildren(...visible.map(createCard));
   $("resultCount").textContent = `${filtered.length.toLocaleString()} matching items · ${Math.min(visible.length, filtered.length).toLocaleString()} shown`;
   $("showMore").classList.toggle("hidden", visible.length >= filtered.length);
   $("showMore").textContent = `Show more (${(filtered.length - visible.length).toLocaleString()} remaining)`;
   updateStats();
+  const activeFilters = ["game", "type", "status"].filter((id) => $(id).value).length + Number($("completionSet").value !== "standard");
+  $("filterSummary").textContent = activeFilters ? `More filters (${activeFilters} active)` : "More filters";
 }
 
 function renderFromStart() {
@@ -197,7 +335,7 @@ function persistStatuses() {
   }
 }
 
-function setItemStatus(id, status) {
+function setItemStatus(id, status, anchor) {
   if (!state.syncState.canEdit) {
     setMessage("Open an editor invite link on this device to change the shared collection.", true);
     return;
@@ -205,7 +343,11 @@ function setItemStatus(id, status) {
   const previous = state.statuses[id] || "missing";
   if (status === "missing") delete state.statuses[id];
   else state.statuses[id] = status;
-  if (!persistStatuses()) return;
+  if (!persistStatuses()) {
+    if (previous === "missing") delete state.statuses[id];
+    else state.statuses[id] = previous;
+    return;
+  }
   try {
     state.sync?.recordChange(id, status);
   } catch (error) {
@@ -216,11 +358,16 @@ function setItemStatus(id, status) {
     renderFromStart();
     return;
   }
+  if (status === "owned" && previous !== "owned") {
+    celebrateOwned(state.items.find((item) => item.id === id)?.name || "Figure", anchor);
+  }
   if ($("status").value) {
     renderFromStart();
+    ($("advancedFilters").open ? $("status") : $("filterSummary")).focus({ preventScroll: true });
     return;
   }
   const card = document.querySelector(`[data-item-id="${CSS.escape(id)}"]`);
+  if (card) card.dataset.owned = String(status === "owned");
   card?.querySelectorAll("button[data-status]").forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.status === status));
   });
@@ -405,9 +552,33 @@ function replaceStatusesFromSync(statuses) {
 }
 
 function bindEvents() {
+  const narrow = matchMedia("(max-width: 720px)");
+  const updateFilterLayout = () => { $("advancedFilters").open = !narrow.matches; };
+  updateFilterLayout();
+  narrow.addEventListener?.("change", updateFilterLayout);
   $("items").addEventListener("click", (event) => {
     const button = event.target.closest("button[data-id][data-status]");
-    if (button) setItemStatus(button.dataset.id, button.dataset.status);
+    if (button) setItemStatus(button.dataset.id, button.dataset.status, button.getBoundingClientRect());
+  });
+  reflectSound();
+  $("soundToggle").addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    try { localStorage.setItem(SOUND_KEY, soundEnabled ? "on" : "off"); } catch { /* optional */ }
+    reflectSound();
+    if (soundEnabled) playChime();
+  });
+  $("photoDialog").addEventListener("close", () => {
+    currentPhoto = null;
+    renderPhotoDialog();
+    $("figurePhotoFile").value = "";
+    photoBusy(false);
+  });
+  $("choosePhoto").addEventListener("click", () => $("figurePhotoFile").click());
+  $("deletePhoto").addEventListener("click", () => editPhoto(null, true));
+  $("figurePhotoFile").addEventListener("change", (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    editPhoto(file);
   });
   $("search").addEventListener("input", renderFromStart);
   for (const id of ["completionSet", "game", "type", "status"]) {
@@ -425,9 +596,10 @@ function bindEvents() {
   });
   $("showReview").addEventListener("click", () => {
     $("completionSet").value = "review";
+    $("advancedFilters").open = true;
     savePreferences();
     renderFromStart();
-    $("catalogHeading").scrollIntoView({ behavior: "smooth" });
+    $("catalogHeading").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   });
   $("showMore").addEventListener("click", () => {
     state.shown += PAGE_SIZE;
@@ -472,6 +644,17 @@ async function start() {
       replaceStatuses: replaceStatusesFromSync,
       onState: renderSyncState,
     });
+    photoKeys().then((ids) => {
+      for (const id of ids) photos.add(id);
+      for (const card of $("items").children) {
+        if (!photos.has(card.dataset.itemId)) continue;
+        const item = state.items.find((entry) => entry.id === card.dataset.itemId);
+        getPhoto(item.id).then((blob) => {
+          const button = card.querySelector(".figure-photo");
+          if (button?.isConnected && blob) setCardPhoto(button, item, blob);
+        }).catch(() => {});
+      }
+    }).catch(() => {});
     await state.sync.initialize();
   } catch (error) {
     $("catalogRegion").setAttribute("aria-busy", "false");

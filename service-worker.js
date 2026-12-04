@@ -1,9 +1,10 @@
-const CACHE_NAME = "dylans-skylander-vault-v5";
+const CACHE_NAME = "dylans-skylander-vault-v6";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./vault-polish.js",
   "./storage.js",
   "./sync.js",
   "./sync-core.js",
@@ -20,7 +21,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith("dylans-skylander-vault-v") && key !== CACHE_NAME).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
